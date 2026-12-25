@@ -15,7 +15,7 @@ const YES = {
   'pause the music': 'media play_pause', 'next song': 'media next', 'pichla gaana bajao': 'media previous',
   'gaana gao': 'perform sing', 'sing me a song': 'perform sing', 'naacho': 'perform dance', 'dance karo': 'perform dance', 'so jao': 'perform sleep',
   "let's play ball": 'perform ball', 'ball khelo': 'perform ball', 'follow me': 'perform follow', 'follow my cursor': 'perform follow',
-  'mere peeche aao': 'perform follow', 'peekaboo': 'perform peekaboo', 'hide and seek': 'perform peekaboo', 'chhupan chhupai': 'perform peekaboo',
+  'mere peeche aao': 'perform follow', 'use your power': 'perform power', 'superpower dikhao': 'perform power', 'dance to my music': 'perform jam', 'sing along': 'perform jam', 'gaane pe nacho': 'perform jam', 'peekaboo': 'perform peekaboo', 'hide and seek': 'perform peekaboo', 'chhupan chhupai': 'perform peekaboo',
   'boop': 'perform boop', 'give me a hug': 'perform love', 'gussa karo': 'perform angry',
   '20 minute baad paani yaad dilana': 'set_timer 20 paani', '20 minute baad paani pine ki yaad dilana': 'set_timer 20 paani pine',
   'ek ghante baad yaad dilana': 'set_timer 60', 'do minute ka timer lagao': 'set_timer 2', 'set a timer for 5 minutes': 'set_timer 5',

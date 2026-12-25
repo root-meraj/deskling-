@@ -3,7 +3,10 @@ import { createCharacter, addLights, ACTIONS } from './characters.js';
 import { SONGS, playSong } from './songs.js';
 import { isNoise, openMicrophone } from './listen.js';
 import { createSpeaker } from './speaker.js';
+import { POWERS, voiceOf } from './powers.js';
 import { openCamera } from './camera.js';
+import { openMusic } from './jam.js';
+import { danceRate } from './beat.js';
 import { asksToBeSeen, cameraLine } from './camera-lines.js';
 
 const api = window.deskling, $ = (id) => document.getElementById(id);
@@ -82,13 +85,17 @@ function followCursor() {
 function stopSong() { const s = song; song = null; s?.stop(); hero?.setMouth(0); }
 function perform(action) {
   wake();
+  if (action === 'power') return api.power();
+  if (action === 'jam') return api.music(true);
+  if (action === 'idle' && senses.music) api.music(false);
+  if (action === 'sing' && music?.state.loud > 0.5) { singNext = true; return startJam(); }
   if (action === 'bigger' || action === 'smaller') return api.resize(action === 'bigger' ? 1 : -1);
   if (['ball', 'follow', 'peekaboo'].includes(action)) return startGame(action);
   if (game) endGame();
   if (action === 'sing') {
     act('sing', 60); stopSong(); hero.play('sing'); hush();
     const pick = SONGS[Math.floor(Math.random() * SONGS.length)];
-    say(`♪ ${pick.title} ♪`, { silent: true });
+    say(`♪ ${pick.title} ♪\nWant a real song? Say "dance to my music" and play anything.`, { silent: true });
     const mine = playSong(pick.id, { volume: 0.35, onNote: (o) => { hero.setMouth(o); if (Math.random() < 0.25) pop('♪'); }, onEnd: () => { if (song === mine) { song = null; busyUntil = 0; hero.setMouth(0); hero.play('idle'); } } });
     song = mine;
   } else {
@@ -102,8 +109,31 @@ function pop(symbol) {
   s.addEventListener('animationend', () => s.remove()); $('fx').append(s);
 }
 
+// Dancing and singing along to whatever this PC plays. The dance runs faster or slower so that its steps land on the beat.
+let music = null, jamming = false, singNext = false, danced = 0, turnAt = 0, calmSince = 0;
+function startJam() { jamming = true; turnAt = 0; busyUntil = 0; api.walk(0); hero.setFacing(0); stopSong(); }
+function endJam() { if (!jamming) return; jamming = false; hero.setMouth(0); if (['dance', 'sing'].includes(hero.action)) hero.play('idle'); }
+async function setMusic(on) {
+  if (!on) { endJam(); music?.close(); music = null; return say('I stopped listening to the music.', { silent: true }); }
+  try { const opened = await openMusic(); if (senses.music) { music = opened; say('Play any song on this PC: YouTube, Spotify, anything. I will dance and sing along!', { silent: true }); } else opened.close(); }
+  catch (e) { console.error(e); api.music(false); say('I cannot hear the sound of this PC.', { silent: true }); }
+}
+/** Seconds of movement to show for dt seconds of time. */
+function jam(dt) {
+  if (!music) return dt;
+  const { found, loud, voice } = music.state, clear = found?.sure > 0.5, free = !game && !held && !song && !guest && !speaking() && $('chat').hidden && !['think', 'sleep', 'held'].includes(hero.action);
+  if (!jamming) { calmSince = loud > 0.8 && clear && free && performance.now() > busyUntil - 3000 ? calmSince + dt : 0; if (calmSince > 1) startJam(); return dt; }
+  if (loud < 0.25 || !free || (turnAt && !['dance', 'sing'].includes(hero.action))) { endJam(); calmSince = 0; return dt; }
+  wake(); after(1); turnAt -= dt;
+  if (turnAt <= 0) { const next = singNext || hero.action === 'dance' ? 'sing' : 'dance'; singNext = false; hero.play(next); danced = 0; turnAt = next === 'dance' ? 20 : 12; pop('♪'); }
+  if (hero.action === 'sing') hero.setMouth(voice);
+  const step = dt * (found ? Math.min(1.8, Math.max(0.5, danceRate(found, danced))) : 1); danced += step; if (Math.random() < dt * 0.7) pop('♪');
+  return step;
+}
+// The superpower runs in its own window over the whole screen; the hero stands in front of it.
+api.onPower((kit) => { wake(); if (!kit) { act('love', 2.6); return; } if (game) endGame(); act('angry', 2); after(4); say(POWERS[kit].line); });
+
 // Speech: a bubble, plus a natural voice made on this computer (src/voice.mjs). Languages without one use the Windows voice.
-const VOICES = { zoya: ['female', 1.03, 1.02], chhaya: ['female', 0.96, 0.97], bijli: ['female', 1.05, 1], orbit: ['female', 1, 1.05], angaar: ['male', 0.93, 0.88], toofan: ['male', 0.98, 0.95], 'byte-ronin': ['male', 1.02, 1], samay: ['male', 0.95, 0.94], raag: ['male', 1, 1.04], dev: ['male', 1.05, 1.03], me: ['male', 1.05, 1] }; // voice, speed, pitch
 let hideTimer, spoken = Date.now(), lastText = ''; // ids keep rising, also after a reload
 const speaker = createSpeaker({ onMouth: (o) => (speaker.who ?? hero)?.setMouth(o), onEnd: () => hero?.setTalking(false) });
 const speaking = () => speaker.speaking || speechSynthesis.speaking;
@@ -116,8 +146,8 @@ function say(text, { silent = false, lang, who = hero } = {}) {
   if (silent) return;
   if (!settings.voice) { hero.setTalking(true); setTimeout(() => hero.setTalking(false), Math.min(text.length * 45, 5000)); return; }
   hush();
-  const [voice, speed, pitch] = VOICES[who.config.person?.kit] ?? ['female', 1.05, 1.2]; speaker.who = who;
-  lastText = text; api.speak({ id: ++spoken, text, voice, style: { speed, pitch }, lang });
+  const voice = voiceOf(who.config); speaker.who = who; speaker.room = voice.room;
+  lastText = text; api.speak({ id: ++spoken, text, voice, lang });
 }
 function oldVoice(text) { // the voice that comes with Windows
   const u = new SpeechSynthesisUtterance(text.replace(/[`*_#]|\p{Extended_Pictographic}/gu, '').slice(0, 400));
@@ -192,18 +222,19 @@ async function showMe(text, spoken) {
 }
 
 // Microphone, camera and screen watching. The buttons glow red while on, and all are off at every start.
-let microphone = null, senses = { mic: false, watch: false, cam: false }, heardAt = 0;
+let microphone = null, senses = { mic: false, watch: false, cam: false, music: false }, heardAt = 0;
 const buttons = { mic: ['mic', 'I am listening. Click to mute.', 'Microphone is off. Click to talk.'], eye: ['watch', 'I can see your screen. Click to stop.', 'Screen watching is off.'], cam: ['cam', 'I can see you. Click to close the camera.', 'Camera is off. Click to let me see you.'] };
 async function setSenses(next) {
-  const { mic, watch, cam } = senses; senses = next;
+  const { mic, watch, cam } = senses, danceNow = senses.music; senses = next;
   for (const [id, [key, on, off]] of Object.entries(buttons)) { $(id).setAttribute('aria-pressed', !!next[key]); $(id).title = next[key] ? on : off; }
   if (next.watch !== watch) say(next.watch ? 'My eyes are open! I look at your screen now and then, only on this computer.' : 'Eyes closed. I can\'t see your screen now.', { silent: true });
   if (next.cam !== cam) setCamera(next.cam);
+  if (next.music !== danceNow) setMusic(next.music);
   if (next.mic === mic) return;
   if (!next.mic) { microphone?.close(); microphone = null; $('mic').classList.remove('hearing'); say('Muted. I can\'t hear you now.', { silent: true }); return; }
   try {
     const opened = await openMicrophone({
-      isBusy: () => { if (speaking() || song) heardAt = performance.now(); return performance.now() - heardAt < 400; },
+      isBusy: () => { if (speaking() || song || jamming) heardAt = performance.now(); return performance.now() - heardAt < 400; },
       onStart: () => { $('mic').classList.add('hearing'); wake(); },
       onSentence: async (audio) => {
         $('mic').classList.remove('hearing'); if (!audio) return;
@@ -218,7 +249,7 @@ async function setSenses(next) {
 }
 api.onSenses(setSenses);
 $('mic').addEventListener('click', () => api.mic(!senses.mic)); $('eye').addEventListener('click', () => api.watch(!senses.watch)); $('cam').addEventListener('click', () => api.cam(!senses.cam));
-$('bigger').addEventListener('click', () => api.resize(1)); $('smaller').addEventListener('click', () => api.resize(-1)); $('more').addEventListener('click', () => api.menu());
+$('bolt').addEventListener('click', () => api.power()); $('bigger').addEventListener('click', () => api.resize(1)); $('smaller').addEventListener('click', () => api.resize(-1)); $('more').addEventListener('click', () => api.menu());
 addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); api.resize(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { openChat(false); stopSong(); hush(); } });
 
@@ -272,7 +303,7 @@ api.onPhysics((ev) => {
 function live() {
   if (game?.name === 'follow') return followCursor();
   if (game?.name === 'peekaboo' && Date.now() > game.until) { endGame(); act('jump', 2); say('Peekaboo! I was right here!'); return; }
-  if (game || held || song || performance.now() < busyUntil || !$('chat').hidden) return;
+  if (game || held || song || jamming || performance.now() < busyUntil || !$('chat').hidden) return;
   if (hero.action === 'walk') act('idle', 1);
   energy = Math.max(0, energy - 0.004);
   const idleMin = (Date.now() - lastTouch) / 60000;
@@ -297,13 +328,17 @@ function frame(ms) {
   const gap = hero.action === 'sleep' ? 100 : 33;
   if (ms - last < gap - 4) return;
   const dt = Math.min((ms - last) / 1000, 0.12); last = ms;
-  updateGame(dt); hero.update(dt, ms / 1000); guest?.update(dt, ms / 1000);
+  updateGame(dt); hero.update(jam(dt), ms / 1000); guest?.update(dt, ms / 1000);
   renderer.render(scene, camera);
 }
 
 const boot = await api.getConfig();
 settings = boot.settings; setCharacter(boot.character);
 api.onCharacter(setCharacter); api.onSettings((s) => { settings = s; if (!s.voice) hush(); });
+// A document dropped on the hero becomes a universe.
+addEventListener('dragover', (e) => { e.preventDefault(); });
+addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { act('catch', 1.5); say(`Yum, ${f.name}! Let me read it.`); api.dropFile(f); } });
+api.onNarrate((text) => { wake(); say(text); });
 api.onNotify((text) => { wake(); if (!song) act('jump', 2); say(text); }); api.onPerform(perform); api.onChat(() => openChat(true));
 api.onToken((t) => { streamed += t; say(streamed, { silent: true }); });
 requestAnimationFrame(frame);

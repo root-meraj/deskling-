@@ -6,9 +6,11 @@ import { createBody } from './body.js';
 import { asksToLook, createBrain, eyesClosed } from './brain.js';
 import { createTools } from './tools.js';
 import { BRAINS, pull } from './setup.js';
-import { createMind, langName } from './mind.js';
+import { understand } from './visual.js';
+import { createMind, langName, languageOf } from './mind.js';
 import { cleanCharacter, cleanSettings, loadConfig, saveConfig, SPOKEN } from './config.js';
 import { PRESETS } from '../renderer/presets.js';
+import { powerName, powerOf } from '../renderer/powers.js';
 import { CAMERA_RULES } from '../renderer/camera-lines.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,8 +23,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start);
 
-let pet, studio, tray, cfg, brain, mind, body, quitting = false, busy = false;
-const senses = { mic: false, watch: false, cam: false }; // all start switched off every time, and are never saved
+let pet, studio, tray, cfg, brain, mind, tools, body, quitting = false, busy = false;
+const senses = { mic: false, watch: false, cam: false, music: false }; // all start switched off every time, and are never saved
 const scaled = () => { const s = cfg.settings.size; return { width: Math.round(SIZE.width * s), height: Math.round(SIZE.height * s) }; };
 const file = () => path.join(app.getPath('userData'), 'config.json');
 // Downloaded ears and voices. They live with the settings, so updates keep them; a source folder that already has them keeps using its own.
@@ -55,16 +57,23 @@ function handle(channel, windows, fn) {
 
 function start() {
   // The only permissions ever given: microphone and camera, for the character's window, each while its own button is on.
-  const allowed = (wc, permission, types) => !!pet && wc === pet.webContents && permission === 'media' && types?.length > 0 && types.every((t) => (t === 'audio' && senses.mic) || (t === 'video' && senses.cam));
+  const sharing = (wc) => (!!power && wc === power.webContents) || (!!pet && wc === pet.webContents && senses.music); // a power sees the screen, dancing hears the PC
+  const allowed = (wc, permission, types) => (permission === 'display-capture' && sharing(wc)) || (!!pet && wc === pet.webContents && permission === 'media' && types?.length > 0 && types.every((t) => (t === 'audio' && senses.mic) || (t === 'video' && senses.cam)));
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => cb(allowed(wc, permission, details.mediaTypes)));
   session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => allowed(wc, permission, [details.mediaType]));
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, give) => {
+    const wc = [power, pet].find((w) => w && !w.isDestroyed() && w.webContents.mainFrame === request.frame)?.webContents;
+    if (!wc || !sharing(wc)) return give(null);
+    const { id } = screen.getDisplayNearestPoint({ x: body.x, y: body.y }), sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+    give({ video: sources.find((s) => s.display_id === String(id)) ?? sources[0], ...(request.audioRequested && { audio: 'loopback' }) });
+  });
   // The windows never need the internet, so they cannot reach it, whatever a library inside them tries.
   session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|blob|data|devtools):/.test(d.url) }));
   const first = !fs.existsSync(file());
   cfg = loadConfig(file(), presets);
   if (first) saveConfig(file(), cfg);
   createPet();
-  const tools = createTools({ confirm, notify: (text) => toPet('notify', String(text)), perform: (action) => toPet('perform', String(action)),
+  tools = createTools({ confirm, notify: (text) => toPet('notify', String(text)), perform: (action) => toPet('perform', String(action)), visualize: (doc, said) => { visualize(doc, said).catch(console.error); },
     clipboard, mail: () => cfg.settings.mail, country: () => cfg.settings.country });
   mind = createMind({ file: path.join(app.getPath('userData'), 'mind.json'), readClipboard: () => clipboard.readText(), writeClipboard: (text) => clipboard.writeText(text),
     notify: (text, { action } = {}) => { toPet('notify', text); if (action) toPet('perform', action); } });
@@ -73,7 +82,7 @@ function start() {
   makeTray();
   setInterval(glance, 20000);
   if (first) setTimeout(() => setUpBrain(false), 5000); // asked once; later it is in the Brain menu
-  for (const e of ['lock-screen', 'suspend']) powerMonitor.on(e, () => { setMic(false); setWatch(false); setCam(false); });
+  for (const e of ['lock-screen', 'suspend']) powerMonitor.on(e, () => { setMic(false); setWatch(false); setCam(false); setMusic(false); power?.destroy(); });
   globalShortcut.register(SHORTCUT, openChat);
   app.on('second-instance', openChat);
   app.on('window-all-closed', () => {});
@@ -152,14 +161,14 @@ function hear(audio) {
 let mouth;
 function speak(job) {
   if (!job || job.stop) { mouth?.postMessage({ stop: true }); return; }
-  const { id, text, voice, style, lang } = job;
+  const { id, text, voice, lang } = job, num = (k) => Number(voice?.[k]) || 1;
   if (!cfg.settings.voice || !Number.isInteger(id) || typeof text !== 'string' || !text.trim()) return;
   if (!mouth) {
     const child = mouth = utilityProcess.fork(path.join(root, 'src', 'voice.mjs'), [path.join(models(), 'voices')], { serviceName: 'Deskling voice', execArgv: ['--expose-gc'] });
     child.on('message', (m) => { if (m.progress !== undefined) { if (m.progress < 100) toPet('notice', `Learning to speak ${SPOKEN.includes(m.language) ? langName(m.language) : "a new language"} (only once): ${Math.round(m.progress)}%`); } else toPet('voice', m); });
     child.on('exit', () => { if (mouth === child) { mouth = null; toPet('voice', { id: Number.MAX_SAFE_INTEGER, error: 'stopped' }); } });
   }
-  mouth.postMessage({ id, text: text.slice(0, 1200), voice: voice === 'female' ? 'female' : 'male', style: { speed: Number(style?.speed) || 1, pitch: Number(style?.pitch) || 1 }, language: SPOKEN.includes(String(lang).slice(0, 2)) ? String(lang).slice(0, 2) : 'en', world: cfg.settings.world });
+  mouth.postMessage({ id, text: text.slice(0, 1200), voice: { speaker: Number(voice?.speaker) || 0, sex: voice?.sex === 'male' ? 'male' : 'female', tempo: num('tempo'), tune: num('tune'), speed: num('speed'), pitch: num('pitch') }, language: SPOKEN.includes(String(lang).slice(0, 2)) ? String(lang).slice(0, 2) : 'en', light: cfg.settings.light });
 }
 
 // Watching. One small picture is taken, shown to the local model and forgotten. Nothing is written to disk or sent away.
@@ -175,6 +184,58 @@ function setCam(on) {
   if (on !== senses.cam) { senses.cam = on; tellSenses(); }
   return senses;
 }
+// Hearing the music this PC plays, to dance to it.
+function setMusic(on) {
+  if (on !== senses.music) { senses.music = on; tellSenses(); }
+  return senses;
+}
+
+// A superpower: a window over the whole screen with a live picture of the screen, which ends by itself. See renderer/power.js.
+let power = null, powerKit = '';
+function usePower() {
+  if (power) return power.webContents.send('power-stop');
+  powerKit = powerOf(current());
+  const { bounds } = screen.getDisplayNearestPoint({ x: body.x, y: body.y });
+  const win = power = secureWindow({ ...bounds, transparent: true, frame: false, resizable: false, movable: false, minimizable: false, skipTaskbar: true, hasShadow: false, focusable: false, alwaysOnTop: true, title: 'Deskling power' }, 'power.html');
+  win.setAlwaysOnTop(true, 'floating'); win.setOpacity(0); win.setIgnoreMouseEvents(true); // invisible until the picture is there
+  for (const w of [win, pet]) w.setContentProtection(true); // the hero and its power are left out of the picture they play with
+  win.showInactive(); pet.moveTop();
+  const stop = () => { if (!win.isDestroyed()) win.webContents.send('power-stop'); }, late = setTimeout(() => win.destroy(), 60000); // never longer than a minute
+  globalShortcut.register('Escape', stop);
+  win.webContents.on('render-process-gone', () => win.destroy());
+  win.on('closed', () => { clearTimeout(late); globalShortcut.unregister('Escape'); power = null; if (!pet.isDestroyed()) { pet.setContentProtection(false); toPet('power', null); } });
+}
+function powerReady() {
+  if (cfg.settings.film) for (const w of [power, pet]) w.setContentProtection(false); // screen recorders can film it; the picture stands still then
+  power.setIgnoreMouseEvents(false); power.setOpacity(1); pet.moveTop(); toPet('power', powerKit);
+}
+
+// A document as a universe. See src/visual.js for the understanding and renderer/world.js for the picture. Nothing of it is kept.
+let world = null, news = {};
+const DOCS = ['pdf', 'docx', 'pptx', 'txt', 'md', 'csv', 'json', 'log', 'png', 'jpg', 'jpeg', 'bmp', 'webp'];
+async function visualize(doc, said = '') {
+  if (world) return world.focus();
+  if (!doc) { [doc] = (await dialog.showOpenDialog({ title: 'Which document shall I turn into a universe?', properties: ['openFile'], filters: [{ name: 'Documents', extensions: DOCS }] })).filePaths; if (!doc || world) return; }
+  if (!DOCS.includes(path.extname(doc).slice(1).toLowerCase())) return toPet('notify', 'I can visualize PDF, Word, PowerPoint, CSV, text and picture files. That one is something else.');
+  const { workArea: a } = screen.getDisplayNearestPoint({ x: body.x, y: body.y }), { width } = scaled(), right = body.x + width / 2 > a.x + a.width / 2; // the hero stands beside it
+  const w = Math.max(Math.round(a.width * 0.6), Math.min(a.width, right ? body.x - a.x : a.x + a.width - body.x - width));
+  const win = world = secureWindow({ x: right ? a.x : a.x + a.width - w, y: a.y, width: w, height: a.height, minWidth: 760, minHeight: 520, title: 'Document universe', backgroundColor: '#05060d' }, 'world.html');
+  const tell = (m) => { news = { accent: current().colors.accent, ...m }; if (!win.isDestroyed()) win.webContents.send('world', news); };
+  tell({ text: `Reading ${path.basename(doc)}...` });
+  win.once('ready-to-show', () => win.show()); win.on('closed', () => { world = null; news = {}; });
+  try {
+    const text = await tools.read(doc);
+    if (win.isDestroyed()) return;
+    const plan = await understand(text, { name: path.basename(doc), lang: languageOf(said, { language: mind.language }), onStep: (i, n) => tell({ text: n > 1 ? `Understanding part ${i + 1} of ${n}...` : 'Understanding it...' }),
+      complete: (...x) => { if (win.isDestroyed()) throw new Error('closed'); return brain.complete(...x); } });
+    tell(plan ? { plan } : { text: 'I found no readable text in this document.' });
+  } catch (e) {
+    if (win.isDestroyed()) return;
+    console.error(e);
+    tell({ text: e.name === 'Reject' || /^(?:I can read|Windows could not)/.test(e.message) ? e.message : e.name === 'TimeoutError' ? 'My brain needed too long for this one. Try a shorter document.' : 'My brain is asleep. Start Ollama, or right-click me: Brain, Set up my brain. Tables (csv) work without it.' });
+  }
+}
+
 async function see(text, image, spoken) {
   if (!senses.cam || typeof text !== 'string' || typeof image !== 'string' || image.length > 2e6 || !/^[A-Za-z0-9+/]+=*$/.test(image)) return { text: '' };
   if (busy) return { text: 'One thing at a time, I only have two hands!' };
@@ -251,6 +312,14 @@ function wire() {
   handle('mic', petOnly, (on) => setMic(on === true));
   handle('watch', petOnly, (on) => setWatch(on === true));
   handle('cam', petOnly, (on) => setCam(on === true));
+  handle('music', petOnly, (on) => setMusic(on === true));
+  handle('power', petOnly, usePower);
+  handle('power-info', () => [power], () => ({ kit: powerKit, accent: current().colors.accent, still: cfg.settings.film, loud: cfg.settings.voice }));
+  handle('power-ready', () => [power], powerReady);
+  handle('power-end', () => [power], () => { const w = power; setImmediate(() => w.destroy()); });
+  handle('visualize', petOnly, (doc) => { if (typeof doc === 'string' && path.isAbsolute(doc)) visualize(doc).catch(console.error); });
+  handle('world-info', () => [world], () => news);
+  handle('world-say', () => [world], (text) => { if (typeof text === 'string') toPet('narrate', text.slice(0, 400)); });
   handle('see', petOnly, see);
   handle('hear', petOnly, hear);
   handle('speak', petOnly, speak);
@@ -347,6 +416,10 @@ function menu() {
   const login = app.getLoginItemSettings().openAtLogin;
   return Menu.buildFromTemplate([
     { label: 'Chat', accelerator: SHORTCUT, click: openChat },
+    { label: `Superpower: ${powerName(current())}`, click: usePower },
+    { label: 'Visualize a document...', click: () => visualize().catch(console.error) },
+    { label: 'Dance to the music on my PC', type: 'checkbox', checked: senses.music, click: (i) => setMusic(i.checked) },
+    { type: 'separator' },
     act('Feed a snack', 'eat'), act('Sing', 'sing'), act('Dance', 'dance'), act('Nap', 'sleep'),
     { label: 'Play', submenu: [act('Keep the ball up', 'ball'), act('Follow my cursor', 'follow'), act('Peekaboo', 'peekaboo')] },
     { label: 'Try this', submenu: [quick('My daily briefing', 'daily briefing'), quick('Quiz me', 'quiz me'), quick('Tell me a story', 'tell me a story'), quick('Practise a job interview', 'mock interview'), quick('Focus for 25 minutes', 'start a focus session for 25 minutes'), { label: 'Invite a friend to chat', click: duo }] },
@@ -362,8 +435,9 @@ function menu() {
     { type: 'separator' },
     { label: 'Characters and photo maker', click: openStudio },
     { label: 'Speak out loud', type: 'checkbox', checked: cfg.settings.voice, click: (i) => setSettings({ voice: i.checked }) },
-    { label: 'Voice', submenu: [[false, 'Indian voices (light and quick)'], [true, 'World voices (richer, uses more memory)']].map(([world, label]) => ({ label, type: 'radio', checked: cfg.settings.world === world, click: () => setSettings({ world }) })) },
+    { label: 'Voice', submenu: [[false, 'Every hero has its own voice'], [true, 'Light voices (less memory, Indian accent)']].map(([light, label]) => ({ label, type: 'radio', checked: cfg.settings.light === light, click: () => setSettings({ light }) })) },
     { label: 'Brain', submenu: [...BRAINS.map(([model, label]) => ({ label, type: 'radio', checked: cfg.settings.model === model, click: () => setSettings({ model }) })), { type: 'separator' }, { label: 'Set up my brain...', click: () => setUpBrain(true) }] },
+    { label: 'Let screen recorders film the powers', type: 'checkbox', checked: cfg.settings.film, click: (i) => setSettings({ film: i.checked }) },
     { label: 'Walk around', type: 'checkbox', checked: cfg.settings.roam, click: (i) => setSettings({ roam: i.checked }) },
     { label: 'Start with Windows', type: 'checkbox', checked: login, enabled: app.isPackaged, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { type: 'separator' },

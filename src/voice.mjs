@@ -130,8 +130,8 @@ async function loadSuper() {
   const { OfflineTts } = (await import('sherpa-onnx-node')).default, f = (name) => at('super/' + name);
   let tts = await OfflineTts.createAsync({ model: { numThreads: THREADS, supertonic: { durationPredictor: f('duration_predictor.int8.onnx'), textEncoder: f('text_encoder.int8.onnx'), vectorEstimator: f('vector_estimator.int8.onnx'), vocoder: f('vocoder.int8.onnx'), ttsJson: f('tts.json'), unicodeIndexer: f('unicode_indexer.bin'), voiceStyle: f('voice.bin') } } });
   return {
-    async say(text, voice, speed, lang) {
-      const sid = voice === 'male' ? 5 : 0;
+    own: true, // has ten people, so each hero can have its own
+    async say(text, sid, speed, lang) {
       const { samples, sampleRate } = await tts.generateAsync({ text, sid, speed, enableExternalBuffer: false, generationConfig: { sid, speed, numSteps: 5, silenceScale: 0.2, extra: { lang } } }); // Electron forbids outside buffers
       return { audio: samples, rate: sampleRate };
     },
@@ -140,8 +140,8 @@ async function loadSuper() {
 }
 
 const loaded = new Map(); // in order of last use
-async function engine(lang, world) { // world: the big model also speaks English and Hindi, with a less Indian voice
-  const key = LANGUAGES[lang].engine === 'super' || (world && (lang === 'en' || lang === 'hi')) ? 'super' : lang; let e = loaded.get(key);
+async function engine(lang, light) { // the big model speaks English and Hindi too, unless the light voices were chosen
+  const key = LANGUAGES[lang].engine === 'super' || (!light && (lang === 'en' || lang === 'hi')) ? 'super' : lang; let e = loaded.get(key);
   if (!e) { await fetchFiles(key, lang); e = await (key === 'super' ? loadSuper() : loadTiny(key)); }
   loaded.delete(key); loaded.set(key, e);
   for (const [k, old] of loaded) if (loaded.size > KEEP) { old.free(); loaded.delete(k); }
@@ -162,16 +162,18 @@ function finish({ audio, rate }, pause) {
   return out;
 }
 
-/* Messages in: { id, text, voice: 'female'|'male', style: { speed, pitch }, language: 'en'|'hi'... (settles a tie), world } or { stop: true }. A new text replaces the one being spoken.
+/* Messages in: { id, text, voice (see renderer/powers.js), language: 'en'|'hi'... (settles a tie), light } or { stop: true }. A new text replaces the one being spoken.
    Messages out: { id, part, audio: Float32Array, rate, last }, { progress, language }, { id, error, language? }. */
 const within = (v, low, high) => Math.min(high, Math.max(low, Number(v) || 1));
 let turn = 0, queue = Promise.resolve(), idle;
-async function speak({ id, text, voice, style, language, world }, mine) {
-  const pitch = within(style?.pitch, 0.8, 1.35), speed = within(style?.speed, 0.6, 1.6), parts = plan(String(text ?? '').slice(0, 4000), language);
+async function speak({ id, text, voice = {}, language, light }, mine) {
+  const parts = plan(String(text ?? '').slice(0, 4000), language);
   for (const [part, p] of parts.entries()) {
     if (mine !== turn) return;
     if (!LANGUAGES[p.lang]?.engine) { send({ id, error: 'no voice', language: p.lang }); return; }
-    const sound = await (await engine(p.lang, world === true)).say(p.text, voice === 'male' ? 'male' : 'female', speed * p.speed / pitch, p.lang);
+    const e = await engine(p.lang, light === true), pitch = within(e.own ? voice.tune : voice.pitch, 0.8, 1.35), speed = within(e.own ? voice.tempo : voice.speed, 0.6, 1.6);
+    const who = e.own ? Math.min(9, Math.max(0, Math.trunc(voice.speaker) || 0)) : voice.sex === 'male' ? 'male' : 'female';
+    const sound = await e.say(p.text, who, speed * p.speed / pitch, p.lang);
     if (mine !== turn) return;
     // Playing at another rate moves the pitch; the speed above is corrected for it.
     const audio = sound ? finish(sound, p.pause) : new Float32Array(1), rate = Math.round((sound?.rate ?? 24000) * pitch);

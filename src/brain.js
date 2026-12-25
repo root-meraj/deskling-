@@ -22,7 +22,7 @@ const CUES = {
   write_file: /\b(write|create|make|generate|save|likh\w*|bana\w*)\b.*\b(files?|code|script|program|programme|html|css|python|javascript|java|web ?page|website|game|function|\w+\.\w{1,4})\b|\b(code|script|program|file|website|page|game)\b.*\b(likh\w*|bana\w*)\b/i,
   run_command: /\b(powershell|terminal|command|cmd|ping|ipconfig|git|npm|pip)\b/i,
   power: new RegExp(`\\b(shut ?down|restart|reboot)\\b|\\b(band|off|sleep|lock|sula\\w*|cancel)\\b.*${PC}|${PC}.*\\b(band|off|sleep|lock|sula\\w*)\\b|\\block\\b.*\\bscreen\\b`, 'i'),
-  perform: /^(?!.*\bi (love|like|hate|was|went|used to|want to)\b).*\b(dance|sing|jump|spin|wave|laugh|sit|walk|nap|naa?ch\w*|ga+o|gaa?na (ga|suna)\w*|ku+do|ghoo?m\w*|baith\w*|ha[ns]?s ke|so ja\w*|boop|tickle|catch|yawn|stretch|hug|ball|bigger|smaller|peekaboo|hide and seek|chh?up\w*|follow (me|my|the (cursor|mouse)))\b/i,
+  perform: /^(?!.*\bi (love|like|hate|was|went|used to|want to)\b).*\b(dance|sing|jump|spin|wave|laugh|sit|walk|nap|naa?ch\w*|ga+o|gaa?na (ga|suna)\w*|ku+do|ghoo?m\w*|baith\w*|ha[ns]?s ke|so ja\w*|boop|tickle|catch|yawn|stretch|hug|ball|bigger|smaller|super ?powers?|your power|jam|peekaboo|hide and seek|chh?up\w*|follow (me|my|the (cursor|mouse)))\b/i,
 };
 Object.assign(CUES, HAND_CUES, MIND_CUES);
 const TIME = /\b(time|date|day|today|tonight|tomorrow|month|year|baje|baj|aaj|kal|tareekh|din|samay|waqt)\b/i;
@@ -127,10 +127,10 @@ export function createBrain({ tools, mind, model = 'gemma4:e2b-it-qat', host = '
     return res;
   }
 
-  async function chat(messages, offered, onToken, { lang = 'en', text = '', max, format, temperature } = {}) {
+  async function chat(messages, offered, onToken, { lang = 'en', text = '', max, format, temperature, ms } = {}) {
     const long = offered.some((t) => t.function.name === 'write_file');
     const res = await api('/api/chat', { model, messages, think: false, ...(offered.length && { tools: offered }), ...(format && { format }), stream: !!onToken, keep_alive: '5m',
-      options: { num_ctx: 4096, num_predict: max ?? (long ? 1500 : LANGS[lang]?.[1] === 'Latin' ? 200 : 300), temperature: temperature ?? (offered.length ? 0.1 : 0.7) } });
+      options: { num_ctx: 4096, num_predict: max ?? (long ? 1500 : LANGS[lang]?.[1] === 'Latin' ? 200 : 300), temperature: temperature ?? (offered.length ? 0.1 : 0.7) } }, ms);
     if (!onToken) return (await res.json()).message ?? {};
     let content = '', buffer = '';
     const decoder = new TextDecoder();

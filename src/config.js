@@ -36,7 +36,7 @@ export const SPOKEN = Object.keys(LANGS).filter((l) => /^[a-z]{2}$/.test(l)); //
 
 export function cleanSettings(s = {}) {
   s = s && typeof s === 'object' ? s : {};
-  return { voice: s.voice !== false, roam: s.roam !== false, model: str(s.model, 80, 'gemma4:e2b-it-qat'), speech: SPOKEN.includes(s.speech) ? s.speech : 'auto', world: s.world === true, mail: s.mail === 'mailto' ? 'mailto' : 'gmail', country: /^[1-9]\d{0,2}$/.test(s.country) ? String(s.country) : '91', size: Math.min(1.8, Math.max(0.6, Number(s.size) || 1)) };
+  return { voice: s.voice !== false, roam: s.roam !== false, model: str(s.model, 80, 'gemma4:e2b-it-qat'), speech: SPOKEN.includes(s.speech) ? s.speech : 'auto', light: s.light === true, film: s.film === true, mail: s.mail === 'mailto' ? 'mailto' : 'gmail', country: /^[1-9]\d{0,2}$/.test(s.country) ? String(s.country) : '91', size: Math.min(1.8, Math.max(0.6, Number(s.size) || 1)) };
 }
 
 export function loadConfig(file, presets) {

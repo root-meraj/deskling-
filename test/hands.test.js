@@ -290,6 +290,15 @@ test('tools are offered only when the words ask for them, in English and Hinglis
   for (const n of [...Object.keys(HAND_CUES), ...HAND_READS]) assert.ok(names.includes(n), n);
 });
 
+test('visualize: a named file, the document in the front window, or none', async (t) => {
+  const got = [], front = (title) => setup(t, { windows: [PLAYER, { ...NOTEPAD, title }], visualize: (doc, said) => { got.push([doc && path.basename(doc), said]); } });
+  const s = front('*plan.txt - Notepad'); s.file('Documents/plan.txt'); s.file('Documents/other.txt');
+  assert.equal((await s.run('visualize', {}, 'visualize this')).ok, true);
+  await s.run('visualize', { file: 'other' }); await front('gone.txt - Notepad').run('visualize', {}); await front('Inbox - Mail').run('visualize', {});
+  assert.deepEqual(got, [['plan.txt', 'visualize this'], ['other.txt', undefined], [null, undefined], [null, undefined]]);
+  assert.equal((await s.run('visualize', { file: 'nothere.pdf' })).ok, false);
+});
+
 test('dictated words are kept exactly, and lookalikes do not match', () => {
   const short = (x) => { const m = matchCommand(x); return m && [m.tool, ...Object.values(m.args)].join(' '); };
   const yes = { "type: Don't go, and wait?": "type_text Don't go, and wait?", 'whatsapp 98765 43210: nahi aa raha': 'write_message whatsapp 98765 43210 nahi aa raha', 'email a@b.com: Hi, not today': 'write_email a@b.com Hi, not today',

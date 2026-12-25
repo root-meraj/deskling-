@@ -404,7 +404,12 @@ export function textOf(file, clean) {
     try { n = fs.readSync(fd, buf, 0, buf.length, 0); } finally { fs.closeSync(fd); }
     return clean(new TextDecoder(buf[0] === 0xFF && buf[1] === 0xFE ? 'utf-16le' : 'utf-8').decode(buf.subarray(0, n)));
   }
-  if (!/\.docx$/i.test(file) || fs.statSync(file).size > 3e7) return null;
+  if (!/\.(docx|pptx)$/i.test(file) || fs.statSync(file).size > 1e8) return null;
+  if (/\.pptx$/i.test(file)) {
+    const zip = fs.readFileSync(file), slides = [];
+    for (let n = 1, xml; n <= 200 && (xml = unzipEntry(zip, `ppt/slides/slide${n}.xml`)); n++) slides.push(parseHtml(xml.toString('utf8').replace(/<(\/?)a:(p|br)\b/g, '<$1w:$2'), clean).text);
+    return slides.length ? slides.join('\n\n') : null;
+  }
   const xml = unzipEntry(fs.readFileSync(file), 'word/document.xml');
   return xml && parseHtml(xml.toString('utf8'), clean).text;
 }
@@ -654,12 +659,20 @@ export const handTools = (kit) => {
     if (!pdf && !PICTURE.test(file)) {
       let text = null;
       try { text = textOf(file, plain); } catch { /* damaged */ }
-      return text ?? reject('I can read txt, md, csv, json, log, docx, pdf and picture files. That one is something else, or damaged.');
+      return text ?? reject('I can read txt, md, csv, json, log, docx, pptx, pdf and picture files. That one is something else, or damaged.');
     }
     const r = await ctx.exec(EXE.powershell, ['-NoProfile', '-NonInteractive', '-Command', OCR], { timeout: 60000, limit: 400000, input: JSON.stringify({ file, pdf, max: 10 }) });
     let got;
     try { got = JSON.parse(r.out.trim().split('\n').at(-1)); } catch { reject('Windows could not read that file. It may be locked with a password.'); }
     return `(${pdf ? `${got.pages > 10 ? 'First 10 of ' : ''}${got.pages} page${got.pages === 1 ? '' : 's'}, r` : 'R'}ead by Windows text recognition, so small mistakes are possible)\n${plain(got.text ?? '')}`;
+  }
+  kit.readText = readText; // for files the user picked or dropped, which may be anywhere
+  // The document in the window the user looks at, by its title. Null when the title does not name a file in the normal folders.
+  async function inFront(ctx) {
+    try {
+      const w = (await windows(ctx, { op: 'list' })).windows?.find((x) => !x.top), name = /([^\\/:*?"<>|]+\.(?:pdf|docx|pptx|txt|md|csv|json|log|png|jpe?g|bmp|webp))(?![\w.])/i.exec(w?.title ?? '')?.[1].replace(/^[*●\s]+/, '');
+      return name ? await locate(name, ctx) : null;
+    } catch { return null; }
   }
   async function searchInside(query, ctx) {
     const want = query.toLowerCase().split(/\s+/).filter(Boolean), dirs = ctx.dirs(), found = [], stop = Date.now() + 12000;
@@ -746,6 +759,15 @@ export const handTools = (kit) => {
       props: { file: str('File name or full path', 250) },
       prepare: ({ file }, ctx) => locate(file, ctx),
       plan: ({ file }, ctx, full) => ({ risk: 'safe', title: 'Read file', detail: full ?? file, go: async () => ({ ok: true, message: `${win.basename(full)}:\n${cut((await readText(full, ctx)).trim() || '(empty)', 6000)}` }) }),
+    },
+    visualize: {
+      description: 'Turn a document into a 3D picture that explains it. Leave out the file for "this document".',
+      props: { file: str('File name or full path', 250, { optional: true }) },
+      prepare: ({ file }, ctx) => (file ? locate(file, ctx) : inFront(ctx)),
+      plan: ({ file }, ctx, full) => ({ risk: 'safe', title: 'Visualize a document', detail: full ?? file ?? 'The document you choose', go: async () => {
+        ctx.visualize(full ?? null, ctx.said);
+        return { ok: true, message: full ? `I am reading ${win.basename(full)} and turning it into a universe.` : 'Show me which document, and I will turn it into a universe.' };
+      } }),
     },
     search_inside_files: {
       description: 'Find documents that contain certain words inside.',
@@ -840,6 +862,7 @@ export const HAND_CUES = {
   web_answer: /\b(?:wikipedia|wiki|wiktionary|look(?:ing)? up|meaning of|definition|define|matlab)\b|^(?!.*\b(?:you|your|yours|i|me|my|mine|we|us|our|this|that|these|he|she|they|it|screen|camera|tum\w*|tu|ter[aie]|aap\w*|main|mujhe|mer[aie]|hum\w*|yeh?|woh?|kholo|joke|weather|news|time)\b)(?:.*\b(?:who (?:is|was|are|were|invented|wrote|won|discovered|made|built|founded|painted|directed)|when (?:was|did|were)|where (?:is|was|are)|which (?:is|was|country|city|planet|animal|river)|what (?:is|was|are) (?:the )?(?:capital|population|height|largest|biggest|smallest|longest|tallest|currency|speed|distance|national)|how (?:tall|far|old|deep|long|big|many people)|(?:kaun|kon) (?:tha|thi|the|hai)|kab (?:hua|hui|bana|bani)|kahan (?:hai|tha)|(?:capital|rajdhani) (?:kya|kaun)\w*)\b)/i,
   read_file: has(both('read|summari[sz]e|padh\\w*|open and tell|bata\\w*|what.?s in|inside', '\\w+\\.(?:txt|md|csv|json|log|docx|pdf|png|jpe?g)|files?|pdf|document|resume|cv|notes?')),
   search_inside_files: has(both('files?|documents?|docs|notes', 'contain\\w*|inside|mention\\w*|with the words?|which|andar|jis ?me(?:in)?'), both('search|find|dh(?:oo?|u)ndh?\\w*', 'files?|documents?|docs|notes')),
+  visualize: has('\\bvisuali[sz]\\w*', both('picture|diagram|mind ?map|universe', 'documents?|files?|pdf|notes|report')),
   clipboard_read: has('\\bclipboard\\b', '\\b(?:i|i.ve|just|maine) (?:just )?cop(?:y|ied)\\b', '\\bcopied text\\b', '\\bcopy kiya\\b'),
   tidy_folder: has(both('tidy|organi[sz]e|sort|clean ?up|arrange|jama\\w*|saaf|sambhal\\w*', 'downloads?|desktop|documents|folder|files?')),
   undo_moves: has(both('undo|put (?:it|them|everything) back|wapas|waapas', 'tidy|moves?|files?|rename|folder|downloads?|desktop')),

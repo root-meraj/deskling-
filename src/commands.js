@@ -58,6 +58,10 @@ const RULES = [
     (a, b, c) => ({ tool: 'tidy_folder', args: { folder: (a ?? b ?? c).toLowerCase() } })],
   [`undo (?:the )?(?:tidy|tidying|moves?|rename)|put (?:my |the )?files back|(?:files|tidy) wapas ${KAR}`, call('undo_moves')],
   [`read (?:the |my )?clipboard|read what i (?:just )?copied|clipboard padho|(?:maine )?jo copy kiya(?: hai)?(?: wo(?:h)?)? padho`, call('clipboard_read')],
+  [`visuali[sz]e (.+)|(.+?) (?:ko )?visuali[sz]e ${KAR}|(?:draw|make|create|show(?: me)?)(?: me)? (?:a |the )?(?:3d )?(?:picture|visuali[sz]ation|visual|mind ?map|diagram|universe) (?:of|for|from) ((?:this|my|the) (?:document|file|pdf|notes?|report)|.+\\.\\w{2,4})`, (a, b, c) => {
+    const name = (a ?? b ?? c).replace(/^(?:the|my|mer[aie]) /i, '').replace(/ (?:document|file)$/i, '');
+    return { tool: 'visualize', args: /^(?:it|(?:this|that|is|iss|us|ye|yeh|a|an|current|open)\b.*|document|file|pdf|report|doc)$/i.test(name) && !/\.\w{2,4}$/.test(name) ? {} : { file: name.replace(/^(?:this|that|is|iss) /i, '') } };
+  }],
   [`search (?:for )?(.+) on youtube|play (.+) on youtube|youtube (?:pe|par|pr) (.+?) (?:search ${KAR}|chalao|chala ${GIVE}|lagao|laga ${GIVE}|bajao|dikhao)`,
     (a, b, c) => youtube(a ?? b ?? c)],
   [`(?:search|google) (?:(?:google|the web|the internet|online) )?for (.+)|search (.+) on google|google (?:pe|par|pr) (.+?) search ${KAR}|(.+?) (?:google|search) ${KAR}`,
@@ -88,6 +92,8 @@ const RULES = [
   [`(?:check |show )?(?:${PC}|battery|ram|memory|disk|storage)(?: ka)? (?:status|health)(?: (?:batao|dikhao|check ${KAR}))?|check (?:the |my )?(?:battery|ram|memory|disk|storage)|(?:battery|ram|memory|disk|storage) (?:batao|dikhao|check ${KAR})`,
     call('system_status')],
 
+  [`(?:use|show(?: me)?|unleash|activate|do) (?:your |the )?(?:super ?)?powers?(?: again)?|super ?powers?|(?:apni |apna |tumhari )?(?:super ?)?(?:power|shakti) (?:dikhao|dikha ${GIVE}|use ${KAR}|chalao)`, perform('power')],
+  [`(?:dance|sing|jam|groove)(?: along)? (?:to|with) (?:the |my |this )?(?:music|song|beat)|(?:sing|dance|jam) along|let'?s jam|(?:is |iss )?(?:music|gaa?ne|song) (?:pe|par|pr|ke saath) (?:naa?cho|dance ${KAR}|gao)`, perform('jam')],
   ['sing(?: me)?(?: (?:a|your) song)?(?: for me)?|(?:ek |koi )?(?:gaana|gana|song) (?:gao|gaao|ga do|gaa do|suna do|sunao)', perform('sing')],
   [`(?:do a )?dance(?: for me| with me)?|na{1,2}cho|na{1,2}ch(?: ke)? dikhao|(?:ek )?dance (?:${KAR}|dikhao)|thumka lagao`, perform('dance')],
   [`jump|ku?o?odo|jump ${KAR}`, perform('jump')],
@@ -148,7 +154,7 @@ export function matchCommand(text) {
   while (LEAD.test(s)) s = s.replace(LEAD, '');
   while (TAIL.test(s)) s = s.replace(TAIL, '');
   if (!s || NEGATION.test(s) || MULTI.test(s.replace(/hide and seek/i, '')) || s.includes('?')) return null;
-  const question = QUESTION.test(s);
+  const question = QUESTION.test(s) && !/^iss? .+ (?:ko|pe|par|pr|ke saath) .+/i.test(s); // "is document ko..." is Hindi for this
   for (const [regex, build, freeText] of RULES) {
     if (question && !(freeText && /^(search|google) .*?\bfor\b/i.test(s))) continue;
     const m = regex.exec(s);

@@ -126,8 +126,8 @@ These download by themselves, once, when first used:
 | What | Size |
 | --- | --- |
 | Ears (when you first use the microphone) | 250 MB |
-| English voice | about 90 MB |
-| Each further Indian language | about 37 MB |
+| Voices for English, Hindi and 29 more languages | 145 MB |
+| Telugu, Tamil and each other Indian language | 54 MB once, then 37 MB each |
 
 After you first turn on the microphone, wait about half a minute before you speak.
 
@@ -139,7 +139,7 @@ After you first turn on the microphone, wait about half a minute before you spea
    ollama rm gemma4:e2b-it-qat
    ```
 
-2. Right-click the hero, **Voice**, and choose **Indian voices (light and quick)**. They speak English too.
+2. Right-click the hero, **Voice**, and choose **Light voices**. They need less memory.
 3. Turn on the microphone, the camera and screen watching only when you need them. Each uses extra memory.
 4. Right-click, **Size**, **Small**, and switch off **Walk around**.
 5. Close heavy programs, such as games and browsers with many tabs.

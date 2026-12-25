@@ -50,7 +50,7 @@ test('resizing keeps the feet in place', () => {
 });
 
 test('the inline import map matches the hash each page allows', () => {
-  for (const page of ['pet', 'studio']) {
+  for (const page of ['pet', 'studio', 'power']) {
     const html = fs.readFileSync(new URL(`../renderer/${page}.html`, import.meta.url), 'utf8'), map = html.match(/<script type="importmap">(.*?)<\/script>/s)[1];
     assert.ok(html.includes(`'sha256-${createHash('sha256').update(map).digest('base64')}'`), page);
   }

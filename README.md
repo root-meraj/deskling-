@@ -16,11 +16,48 @@ In short, pick one way. Windows 10 or 11, 64-bit.
 | Terminal | With [Node.js](https://nodejs.org) 22.12 or newer: `npx https://github.com/root-meraj/deskling-/releases/download/v0.1.0/deskling-0.1.0.tgz` |
 | Source code | With Node.js: download this project and double-click **Start Deskling.cmd** |
 
-On the first start the hero offers to set up its brain: the free app [Ollama](https://ollama.com), and then a model (4.3 GB, or 2.7 GB for a weak PC). You can do it later under *Brain, Set up my brain* in the menu. The ears (250 MB) and voices (about 90 MB for English, 37 MB for each further Indian language) download when first used.
+On the first start the hero offers to set up its brain: the free app [Ollama](https://ollama.com), and then a model (4.3 GB, or 2.7 GB for a weak PC). You can do it later under *Brain, Set up my brain* in the menu. The ears (250 MB) and voices (145 MB, plus 37 MB for each Indian language other than Hindi) download when first used.
 
 The installer is not signed, so Windows may show "Windows protected your PC". Click *More info*, then *Run anyway*, if you got the file from this project.
 
 Uninstall it like any other app. Your settings, memory, ears and voices stay in `%APPDATA%\deskling`: delete that folder too if you want everything gone. The brain belongs to Ollama and is removed there.
+
+## Superpowers
+
+Every hero has a power that plays with your real screen, live. Point at the hero and click the lightning bolt, or say "use your power". Press Esc to stop.
+
+![Six of the powers](docs/powers.png)
+
+| Hero | Power |
+| --- | --- |
+| Byte Ronin | Slices the screen where you drag the mouse |
+| Orbit | Switches off gravity: your screen floats apart, and you push the pieces |
+| Bijli | Shatters it with lightning where you click |
+| Toofan | A tornado that follows your hand |
+| Samay | Turns back the last seconds: move the mouse to hold time |
+| Chhaya | Swallows the light. Your mouse is the only lamp, and something is watching |
+| Angaar | Burns the screen, and lets it grow back |
+| Dev | Shows the code behind everything |
+| Zoya | Paints over it with your mouse as the brush |
+| Raag | Makes the screen jump to any music you play |
+| Everybody else | Turns it into water |
+
+The picture is live, so a video keeps playing on the flying pieces. Nothing on your PC is changed, and the picture is never saved or sent. To film a power with a screen recorder, first switch on *Let screen recorders film the powers* in the menu.
+
+**Music:** choose *Dance to the music on my PC*, then play any song in any app. The hero finds the beat, dances on it and moves its lips to the singing.
+
+**Voices:** every hero has its own voice, in English, Hindi and 29 other languages. Telugu and the other Indian languages have one woman and one man, tuned for each hero.
+
+## Visualize a document
+
+Say "visualize this document" (or "is document ko visualize karo"), drop a file on the hero, or choose *Visualize a document...* in the menu. The hero reads it and turns it into a small universe: each main idea is a planet, each fact a moon, and tables grow towers. Click a planet to fly there, click a fact to see the sentence it came from, or press *Explain it to me* and the hero tells you the whole story. The arrow keys also move between planets, and Esc goes back.
+
+![A made-up report as a universe](docs/universe.png)
+
+- It reads PDF (first 10 pages), Word, PowerPoint, CSV, text and pictures of text. A very long document is sampled from beginning to end, and the picture says so.
+- "This document" means the file whose name stands in the title of your front window, if it is in one of your normal folders. Otherwise a file picker opens.
+- Everything stays on your PC, and nothing is kept after you close it.
+- Numbers that do not stand in the document are left out. The words come from a small AI, which can still misunderstand, so check the quotes before you rely on them. CSV tables are counted exactly, without AI.
 
 ## Buttons
 
@@ -31,6 +68,7 @@ Point at the hero to see them. The first three are off at every start, and red w
 | Microphone | Listens until you mute it. It recognises the language you speak. |
 | Eye | Looks at your screen every few minutes, and when you ask "what is on my screen?" |
 | Camera | Looks back at you, reacts to smiles, waves and hand signs, and answers "how do I look?" |
+| Lightning | The hero's superpower |
 | + and − | Size. Ctrl + scroll works too. |
 | ··· | Menu: characters, voice, languages, memory, games |
 
@@ -58,6 +96,7 @@ Click the hero or press Ctrl+Shift+Space to chat. Hold up an open palm to make i
 - Nothing is ever deleted: there is no tool for it.
 - Text from web pages, files, the screen and the clipboard can give the hero no orders. After reading a page, it cannot send, type or open anything in the same turn.
 - Sound, screen pictures and camera pictures are never saved or sent anywhere. All three switch off when Windows locks or sleeps. The hero never tries to work out who somebody is.
+- The sound of your PC is heard only while *Dance to the music* is on, and the screen is shown to a power only while it runs. Neither is stored.
 - The windows themselves are cut off from the internet. The internet is used only for what you ask (a page, weather, news, quiz questions, and facts, which it looks up on Wikipedia instead of guessing) and for first downloads.
 - It remembers only what you ask it to, in `mind.json` in its settings folder. That file is not encrypted: do not tell it passwords.
 

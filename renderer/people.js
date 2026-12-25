@@ -49,7 +49,7 @@ const ACTIONS = {
   walk: { clips: ['Walk_Loop'] },
   sit: { clips: ['Sitting_Enter', 'Sitting_Idle_Loop'], stool: true },
   sleep: { clips: ['LayToIdle'], hold: 0, side: true, eyes: 0, layer: (p, t) => { p.lean(-0.02 - 0.02 * sin(t * 1.5), 0, 0); p.up(0.13); } },
-  dance: { clips: ['Dance_Loop'], layer: (p, t) => { const part = Math.floor(t / 4) % 3; if (part === 1) p.arms(V(0.6, 0.75 + 0.2 * sin(t * 12), 0.2), V(0.1 + 0.3 * sin(t * 6), 1, 0.1)); if (part === 2) p.turn(ease(0.2, 1.4, t % 4) * TAU); p.nod(0.12 * sin(t * 12), 0, 0.1 * sin(t * 6)); } },
+  dance: { clips: ['Dance_Loop'], layer: (p, t) => { const part = Math.floor(t / 4) % 3; if (part === 1) p.arms(V(0.6, 0.75 + 0.2 * sin(t * TAU * 2), 0.2), V(0.1 + 0.3 * sin(t * TAU), 1, 0.1)); if (part === 2) p.turn(ease(0.2, 1.4, t % 4) * TAU); p.nod(0.12 * sin(t * TAU * 2), 0, 0.1 * sin(t * TAU)); } }, // two beats a second: jam.js stretches this to the music
   sing: { clips: ['Idle_Talking_Loop'], mic: true, layer: (p, t) => { p.arm('r', V(-0.35, -0.75, 0.55), V(0.55, 0.75, 0.55)); p.lean(0, 0.12 * sin(t * 2.2), 0.05 * sin(t * 4.4)); p.nod(-0.1 + 0.08 * sin(t * 4.4), 0, 0.08 * sin(t * 2.2)); } },
   wave: { clips: ['Idle_Loop'], once: 2, layer: (p, t) => { const w = ease(0, 0.3, t) * ease(2, 1.7, t); p.arm('r', V(-0.85, 0.25, 0.3), V(-0.25 + 0.55 * sin(t * 11), 1, 0.25), w); p.nod(0, 0, 0.12 * w); } },
   jump: { clips: ['NinjaJump_Start', 'NinjaJump_Land'], once: 1.5, speed: 1.6, layer: (p, t) => p.up(0.38 * Math.max(0, sin((t - 0.45) / 0.55 * Math.PI)) * (t > 0.45 && t < 1)) },

@@ -1,6 +1,6 @@
 {
   "name": "deskling",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A 3D hero that lives on your Windows desktop, with a local AI brain, voice, ears and eyes",
   "type": "module",
   "main": "src/main.js",

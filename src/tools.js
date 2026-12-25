@@ -42,7 +42,7 @@ export const SITES = {
 
 export const FOLDERS = ['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'deskling', 'home'];
 const PERFORM = ['dance', 'sing', 'wave', 'jump', 'spin', 'laugh', 'sad', 'think', 'eat', 'dizzy', 'sit', 'walk', 'sleep', 'idle',
-  'boop', 'tickle', 'catch', 'yawn', 'stretch', 'love', 'angry', 'ball', 'follow', 'peekaboo', 'bigger', 'smaller']; // the last three are games the window runs
+  'boop', 'tickle', 'catch', 'yawn', 'stretch', 'love', 'angry', 'ball', 'follow', 'peekaboo', 'bigger', 'smaller', 'power', 'jam']; // the last ones are run by the window
 
 // Files that open in a viewer. Everything else (exe, bat, js, lnk, html, no extension...) needs a click.
 const DOC_EXT = new Set(('.txt .md .log .csv .json .pdf .rtf .docx .xlsx .pptx .odt .png .jpg .jpeg .gif .webp .bmp .heic ' +
@@ -121,7 +121,7 @@ const SIGNS = {
   think: 'Hmm...', eat: 'Nom nom nom!', dizzy: 'Whoa, everything is spinning...', sit: 'Sitting like a good Deskling.',
   walk: 'Off for a little walk!', sleep: 'Zzz...', idle: 'Okay, standing still.',
   boop: 'Boop!', tickle: 'Hehe, stop, that tickles!', catch: 'Got it!', yawn: 'Yaaawn...', stretch: 'Streeetch!', love: 'Big hug!',
-  angry: 'Grrr! (I am still cute.)', ball: 'Ball time! Throw it!', follow: 'Right behind you!', peekaboo: 'Peekaboo!', bigger: 'I am growing!', smaller: 'Tiny mode!',
+  angry: 'Grrr! (I am still cute.)', ball: 'Ball time! Throw it!', follow: 'Right behind you!', peekaboo: 'Peekaboo!', bigger: 'I am growing!', smaller: 'Tiny mode!', power: 'Watch this!', jam: 'Play any song on this PC. I am listening for the beat!',
 };
 
 // Did the user's own words name this address? Unknown words (undefined) count as no.
@@ -304,7 +304,7 @@ const TOOLS = {
     },
   },
   perform: {
-    description: 'Make your own character body do an animation or start a game (ball, follow the cursor, peekaboo), only when the user asks you to.',
+    description: 'Make your own character body do an animation or start a game (ball, follow the cursor, peekaboo), use your superpower (power) or dance to the music on this PC (jam), only when the user asks you to.',
     props: { action: str('The animation or game', 10, { enum: PERFORM }) },
     plan: ({ action }, ctx) => ({ risk: 'safe', title: 'Perform', detail: action, go: () => { ctx.perform(action); return { ok: true, message: SIGNS[action] }; } }),
   },
@@ -425,7 +425,7 @@ export function describe(name, args) {
 
 // clipboard is Electron's. mail() is 'gmail' or 'mailto'. country() is the code put before a 10-digit phone number.
 // spawn, home, request and lookup exist for the tests.
-export function createTools({ confirm, notify = () => {}, perform = () => {}, clipboard, mail = () => 'gmail', country = () => '91',
+export function createTools({ confirm, notify = () => {}, perform = () => {}, visualize = () => {}, clipboard, mail = () => 'gmail', country = () => '91',
   spawn = nodeSpawn, home, request = https.request, lookup = dns.lookup }) {
   // Runs a program and collects its output (up to limit characters). input is handed over as data, on its standard input.
   const exec = (file, args, { timeout, limit = 4000, input, ...options }) => new Promise((resolve) => {
@@ -464,7 +464,7 @@ export function createTools({ confirm, notify = () => {}, perform = () => {}, cl
   });
 
   const ctx = {
-    exec, notify, perform, clipboard, mail, country, request, lookup, timers: new Set(), apps: null,
+    exec, notify, perform, visualize, clipboard, mail, country, request, lookup, timers: new Set(), apps: null,
     loadApps: async () => { if (!ctx.apps?.length) ctx.apps = await loadApps(); },
     dirs: () => userDirs(home),
     openUrl: (href, message) => launch(EXE.rundll32, ['url.dll,FileProtocolHandler', href], message),
@@ -484,6 +484,7 @@ export function createTools({ confirm, notify = () => {}, perform = () => {}, cl
   }
 
   return {
+    read: (file) => KIT.readText(file, ctx),
     // said: the user's own words, when a model chose the arguments. Addresses that are not in them are asked about first.
     async run(name, args, said) {
       try {
