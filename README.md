@@ -6,7 +6,9 @@ A 3D hero who lives on your Windows desktop. It walks, dances, sings, plays, tal
 
 ## Start
 
-Pick one way. Windows 10 or 11, 64-bit.
+**[Full step-by-step install guide](INSTALL.md)**, with every command, and the best brain for a low-end PC.
+
+In short, pick one way. Windows 10 or 11, 64-bit.
 
 | Way | Do this |
 | --- | --- |
