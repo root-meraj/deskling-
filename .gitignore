@@ -1,0 +1,9 @@
+node_modules/
+models/*
+!models/vision/
+dist/
+*.log
+my-photos/
+assets/people/me.*
+voice-samples/
+__pycache__/

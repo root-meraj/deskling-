@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eTTkfi6AVBoARNu1E09MLFPmoKFx3iPbw650A50suf8='; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:">
+<title>Deskling studio</title>
+<link rel="stylesheet" href="studio.css">
+
+<section id="stage" aria-label="Preview">
+  <header>
+    <h1 id="stage-name"></h1>
+    <p id="stage-line"></p>
+  </header>
+  <canvas id="view" tabindex="0" role="slider" aria-label="Turn the character. Drag, or use the left and right arrow keys."
+    aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"></canvas>
+  <p id="no-3d" hidden>The 3D preview could not start on this computer. You can still choose and edit characters.</p>
+  <div id="taskbar" role="group" aria-label="Try an action">
+    <button type="button" data-action="dance" aria-pressed="false">Dance</button>
+    <button type="button" data-action="wave">Wave</button>
+    <button type="button" data-action="jump">Jump</button>
+    <button type="button" data-action="sing" aria-pressed="false">Sing</button>
+  </div>
+</section>
+
+<main>
+  <nav>
+    <div role="tablist" aria-label="Studio">
+      <button type="button" role="tab" id="tab-pick" aria-controls="pick" aria-selected="true">Choose</button>
+      <button type="button" role="tab" id="tab-edit" aria-controls="edit" aria-selected="false" tabindex="-1">Customise</button>
+      <button type="button" role="tab" id="tab-photo" aria-controls="photo" aria-selected="false" tabindex="-1">From a photo</button>
+    </div>
+    <button type="button" id="surprise">Surprise me</button>
+  </nav>
+
+  <section role="tabpanel" id="pick" aria-labelledby="tab-pick">
+    <div id="mine" hidden>
+      <h2>Made by you</h2>
+      <ul class="shelf" id="saved"></ul>
+    </div>
+    <h2>Looking for a desk</h2>
+    <ul class="shelf" id="presets"></ul>
+  </section>
+
+  <form role="tabpanel" id="edit" aria-labelledby="tab-edit" hidden>
+    <label class="field">Name <input id="name" maxlength="24" autocomplete="off" spellcheck="false"></label>
+    <fieldset><legend>Species</legend><div class="chips" id="species"></div></fieldset>
+    <fieldset><legend>Colours</legend><div id="colors"></div></fieldset>
+    <fieldset id="person"><legend>Character</legend><div class="chips" id="people"></div></fieldset>
+    <div id="hero">
+      <fieldset><legend>Hero suit</legend><div class="chips" id="kit"></div></fieldset>
+      <fieldset><legend>Head</legend>
+        <div class="chips"><label><input type="checkbox" id="helmet"><span>Mask or helmet</span></label></div>
+      </fieldset>
+    </div>
+    <fieldset id="own-face" hidden><legend>Your face</legend>
+      <div class="chips"><label><input type="checkbox" id="face"><span>Show my cartoon face</span></label></div>
+    </fieldset>
+    <div id="human">
+      <fieldset><legend>Hair style</legend><div class="chips" id="hair"></div></fieldset>
+      <fieldset><legend>Extras</legend>
+        <div class="chips">
+          <label><input type="checkbox" id="glasses"><span>Glasses</span></label>
+          <label><input type="checkbox" id="beard"><span>Beard</span></label>
+        </div>
+      </fieldset>
+    </div>
+    <label class="field">Personality
+      <textarea id="personality" rows="3" maxlength="200" aria-describedby="personality-hint"></textarea>
+    </label>
+    <p class="hint" id="personality-hint">One sentence. It shapes how your character talks to you.</p>
+  </form>
+
+  <section role="tabpanel" id="photo" aria-labelledby="tab-photo" hidden>
+    <h2>Become the character</h2>
+    <p class="private">Your photo stays on this computer and is never uploaded or saved. If you keep the character, only its small cartoon face is saved, on this computer. Use your own photo, or ask the person first.</p>
+    <label id="drop">
+      <input type="file" id="file">
+      <strong>Choose a photo</strong>
+      <span>or drop one here. JPG, PNG or WebP, up to 25 MB.</span>
+    </label>
+    <div id="fit" hidden>
+      <div id="frame">
+        <canvas id="crop" width="480" height="584" tabindex="0" role="application"
+          aria-label="Photo position. Arrow keys move the photo, plus and minus zoom."></canvas>
+        <div id="guide" aria-hidden="true"></div>
+      </div>
+      <div id="fit-side">
+        <p>Drag the photo so the face fills the oval, from hairline to chin.</p>
+        <label class="field">Zoom <input type="range" id="zoom" min="0" max="100"></label>
+        <dl id="found">
+          <div><dt>Skin</dt><dd id="found-skin"></dd></div>
+          <div><dt>Hair</dt><dd id="found-hair"></dd></div>
+          <div><dt>Top</dt><dd id="found-shirt"></dd></div>
+        </dl>
+        <fieldset><legend>Turn me into</legend><div class="chips" id="become"></div></fieldset>
+        <div class="chips"><label><input type="checkbox" id="use-face" checked><span>Use my face</span></label></div>
+        <button type="button" id="make" class="primary">Make my character</button>
+        <button type="button" id="forget" class="quiet">Remove photo</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" role="status"><span></span><button type="button" hidden></button></div>
+  <footer>
+    <button type="button" id="delete" class="danger" hidden>Delete</button>
+    <button type="button" id="save">Save as new</button>
+    <button type="button" id="use" class="primary">Use this character</button>
+  </footer>
+</main>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p>This cannot be undone.</p>
+    <menu><button value="keep" autofocus>Keep</button><button value="delete" class="danger solid">Delete</button></menu>
+  </form>
+</dialog>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<script type="module" src="studio.js"></script>
+</html>

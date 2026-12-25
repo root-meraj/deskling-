@@ -1,0 +1,95 @@
+{
+  "name": "deskling",
+  "version": "0.1.0",
+  "description": "A 3D hero that lives on your Windows desktop, with a local AI brain, voice, ears and eyes",
+  "type": "module",
+  "main": "src/main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "installer": "npx --yes electron-builder@26.18.0 --win --x64 --publish never"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "onnxruntime-node": "^1.30.0",
+    "sherpa-onnx-node": "^2.0.4",
+    "three": "^0.188.0"
+  },
+  "bin": {
+    "deskling": "bin/deskling.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "renderer",
+    "assets",
+    "!assets/people/me.*",
+    "models/vision",
+    "docs",
+    "CREDITS.md"
+  ],
+  "os": [
+    "win32"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "optionalDependencies": {
+    "electron": "^45.8.2"
+  },
+  "bundleDependencies": [
+    "@mediapipe/tasks-vision",
+    "three"
+  ],
+  "build": {
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "appId": "app.deskling",
+    "productName": "Deskling",
+    "electronVersion": "45.8.2",
+    "files": [
+      "src",
+      "renderer",
+      "assets",
+      "!assets/people/me.*",
+      "models/vision",
+      "LICENSE",
+      "CREDITS.md",
+      "!**/*.map",
+      "!node_modules/{electron,onnxruntime-web,@electron,@electron-internal,@types,undici-types}/**",
+      "!node_modules/@img/sharp-wasm32/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
+      "!node_modules/@mediapipe/tasks-vision/wasm/{mask_tracker*,vision_wasm_internal*}",
+      "!node_modules/three/src/**",
+      "!node_modules/three/build/three.{webgpu,tsl,cjs}*",
+      {
+        "from": "node_modules/three/examples/jsm",
+        "to": "node_modules/three/examples/jsm",
+        "filter": [
+          "loaders/GLTFLoader.js",
+          "utils/BufferGeometryUtils.js",
+          "utils/SkeletonUtils.js"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Deskling-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/root-meraj/deskling-.git"
+  }
+}

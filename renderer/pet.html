@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eTTkfi6AVBoARNu1E09MLFPmoKFx3iPbw650A50suf8='; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self' blob:">
+<title>Deskling</title>
+<link rel="stylesheet" href="pet.css">
+<canvas id="stage" aria-label="Your desktop character"></canvas>
+<div id="talk">
+  <div id="bubble" role="status" hidden></div>
+  <form id="chat" hidden><input id="text" maxlength="2000" autocomplete="off" aria-label="Message" placeholder="Ask me anything..."><button aria-label="Send">&#10148;</button></form>
+</div>
+<div id="tools" role="toolbar" aria-label="Deskling controls">
+  <button id="mic" aria-pressed="false" aria-label="Microphone" title="Microphone is off. Click to talk."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/><path class="off" d="M4 4l16 16"/></svg></button>
+  <button id="eye" aria-pressed="false" aria-label="Watch my screen" title="Screen watching is off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="off" d="M4 4l16 16"/></svg></button>
+  <button id="cam" aria-pressed="false" aria-label="Camera" title="Camera is off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.5"/><path class="off" d="M4 4l16 16"/></svg></button>
+  <button id="bigger" aria-label="Bigger" title="Bigger (Ctrl + scroll)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="smaller" aria-label="Smaller" title="Smaller (Ctrl + scroll)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="more" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+</div>
+<div id="fx" aria-hidden="true"></div>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<script type="module" src="pet.js"></script>
+</html>
